@@ -1,0 +1,180 @@
+namespace: metabase
+
+stack-local-db:
+  defines: runnable
+  inherits: postgresql/db
+
+  metadata:
+    name: Metabase Local Stack PostgreSQL
+    description: |
+      Private PostgreSQL database for local standalone Metabase verification.
+      It inherits the Monk catalog `postgresql/db` package and is only
+      reachable through Monk connections.
+    tags: metabase, postgres, database, standalone, local
+    website: https://www.postgresql.org/
+    source: https://github.com/postgres/postgres
+    publisher: monk.io
+    icon: https://www.postgresql.org/media/img/about/press/elephant.png
+    private: false
+
+  variables:
+    version:
+      type: string
+      value: "17"
+      description: Public postgres Docker image tag used by the local stack database.
+    db_name:
+      type: string
+      env: POSTGRES_DB
+      value: <- $stack-local-db-name
+      description: PostgreSQL database name created for local Metabase verification.
+    db_user:
+      type: string
+      env: POSTGRES_USER
+      value: <- $stack-local-db-user
+      description: PostgreSQL user created for local Metabase verification.
+    db_pass:
+      type: string
+      env: POSTGRES_PASSWORD
+      value: <- $stack-local-db-password
+      description: Sensitive generated PostgreSQL password for local Metabase verification.
+
+  containers:
+    postgres:
+      paths:
+        - <- `${monk-volume-path}/metabase-stack-local-postgres:/var/lib/postgresql/data`
+
+  services:
+    postgres:
+      container: postgres
+      port: 5432
+      protocol: tcp
+      publish: false
+      description: Private PostgreSQL endpoint consumed by the local Metabase stack app.
+
+  checks:
+    readiness:
+      code: tcp-check-service("metabase/stack-local-db", "postgres")
+      period: 10
+      initialDelay: 10
+      attempts: 30
+
+stack-local-app:
+  defines: runnable
+  inherits: metabase/base
+
+  metadata:
+    name: Metabase Local Standalone App
+    description: |
+      Local verification flavor of the standalone Metabase stack. It publishes
+      Metabase on a non-privileged localhost port because Monk ingress is not
+      available on local targets.
+    tags: metabase, analytics, bi, postgres, standalone, local
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    mb-db-host:
+      type: string
+      env: MB_DB_HOST
+      value: <- connection-hostname("db")
+      description: Metabase application database hostname read from the local stack `db` Monk connection.
+    mb-db-port:
+      type: int
+      env: MB_DB_PORT
+      value: <- connection-port("db")
+      description: Metabase application database port read from the local stack `db` Monk connection.
+    mb-db-dbname:
+      type: string
+      env: MB_DB_DBNAME
+      value: <- $stack-local-db-name
+      description: Metabase application database name for local verification.
+    mb-db-user:
+      type: string
+      env: MB_DB_USER
+      value: <- $stack-local-db-user
+      description: Metabase application database user for local verification.
+    mb-db-pass:
+      type: string
+      env: MB_DB_PASS
+      value: <- $stack-local-db-password
+      description: Sensitive generated Metabase application database password for local verification.
+    mb-encryption-secret-key:
+      type: string
+      env: MB_ENCRYPTION_SECRET_KEY
+      value: <- $stack-local-encryption-secret-key
+      description: Sensitive generated Metabase encryption key for local verification.
+    mb-site-url:
+      type: string
+      env: MB_SITE_URL
+      value: http://localhost:23001
+      description: Public site URL used by the locally published verification flavor.
+
+  services:
+    http:
+      container: metabase
+      port: <- $metabase-port
+      protocol: tcp
+      publish: true
+      host-port: 23001
+      description: Published local Metabase HTTP endpoint for external verification.
+
+  connections:
+    db:
+      runnable: metabase/stack-local-db
+      service: postgres
+      description: Private PostgreSQL service connected to the local Metabase stack app.
+
+  depends:
+    wait-for:
+      runnables:
+        - metabase/stack-local-db
+      timeout: 180
+
+  checks:
+    readiness:
+      code: http-get-service("metabase/stack-local-app", "http", "/api/health") get-member("status") 200 eq?
+      period: 15
+      initialDelay: 120
+      attempts: 40
+
+stack-local:
+  defines: process-group
+
+  metadata:
+    name: Metabase Local Standalone Stack
+    description: |
+      Local deployment flavor of the standalone Metabase stack with private
+      PostgreSQL and a published non-privileged HTTP port for external
+      verification. Use metabase/stack for production-oriented ingress
+      deployments.
+    tags: metabase, analytics, bi, postgres, standalone, local
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    stack-local-db-name:
+      type: string
+      value: metabase_local
+      description: PostgreSQL database name for the local stack flavor.
+    stack-local-db-user:
+      type: string
+      value: metabase_local
+      description: PostgreSQL database user for the local stack flavor.
+    stack-local-db-password:
+      type: string
+      value: <- random-uuid
+      description: Sensitive generated PostgreSQL password for the local stack flavor.
+    stack-local-encryption-secret-key:
+      type: string
+      value: <- random-uuid
+      description: Sensitive generated Metabase encryption key for the local stack flavor.
+
+  runnable-list:
+    - metabase/stack-local-db
+    - metabase/stack-local-app

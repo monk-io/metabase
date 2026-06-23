@@ -1,0 +1,85 @@
+namespace: metabase
+
+base:
+  defines: runnable
+
+  metadata:
+    name: Metabase
+    description: |
+      Reusable Metabase BI and embedded analytics component using the public
+      metabase/metabase image. This base expects an external application
+      database connection named `db`; compatible Monk packages include
+      self-hosted `postgresql/db` or hosted Postgres packages such as Neon.
+      Analytics data sources are user-supplied inside Metabase and are not
+      managed by this component.
+    tags: metabase, analytics, bi, dashboard, component
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    metabase-image-tag:
+      type: string
+      value: latest
+      description: Public metabase/metabase Docker image tag to run.
+    metabase-port:
+      type: int
+      env: MB_JETTY_PORT
+      value: 3000
+      description: HTTP port Metabase listens on inside the container.
+    mb-db-type:
+      type: string
+      env: MB_DB_TYPE
+      value: postgres
+      description: Metabase application database type; this component is wired for Postgres by default.
+    mb-db-host:
+      type: string
+      env: MB_DB_HOST
+      value: ""
+      description: Metabase application database hostname. Inheriting templates should set this with connection-hostname("db").
+    mb-db-port:
+      type: int
+      env: MB_DB_PORT
+      value: 5432
+      description: Metabase application database port. Inheriting templates should set this with connection-port("db").
+    mb-db-dbname:
+      type: string
+      env: MB_DB_DBNAME
+      value: metabase
+      description: Metabase application database name.
+    mb-db-user:
+      type: string
+      env: MB_DB_USER
+      value: metabase
+      description: Metabase application database user.
+    mb-db-pass:
+      type: string
+      env: MB_DB_PASS
+      value: ""
+      description: Sensitive Metabase application database password. Inheriting templates must set this from a generated value or secret("metabase-db-password").
+    mb-encryption-secret-key:
+      type: string
+      env: MB_ENCRYPTION_SECRET_KEY
+      value: ""
+      description: Sensitive Metabase encryption key for stored credentials. Inheriting templates must set this from a generated value or secret("metabase-encryption-secret-key").
+    mb-site-url:
+      type: string
+      env: MB_SITE_URL
+      value: ""
+      description: Public site URL used by Metabase links and redirects. Exposed templates should set this to their external URL.
+
+  containers:
+    metabase:
+      image: metabase/metabase
+      image-tag: <- $metabase-image-tag
+      restart: unless-stopped
+
+  services:
+    http:
+      container: metabase
+      port: <- $metabase-port
+      protocol: tcp
+      publish: false
+      description: Private Metabase HTTP service for the web UI and API.

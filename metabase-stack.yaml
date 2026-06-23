@@ -1,0 +1,181 @@
+namespace: metabase
+
+stack-db:
+  defines: runnable
+  inherits: postgresql/db
+
+  metadata:
+    name: Metabase Stack PostgreSQL
+    description: |
+      Private PostgreSQL database for the production-oriented standalone
+      Metabase stack. It inherits the Monk catalog `postgresql/db` package and
+      is not published to the host or internet.
+    tags: metabase, postgres, database, standalone, production
+    website: https://www.postgresql.org/
+    source: https://github.com/postgres/postgres
+    publisher: monk.io
+    icon: https://www.postgresql.org/media/img/about/press/elephant.png
+    private: false
+
+  variables:
+    version:
+      type: string
+      value: "17"
+      description: Public postgres Docker image tag used by the standalone stack.
+    db_name:
+      type: string
+      env: POSTGRES_DB
+      value: <- $stack-db-name
+      description: PostgreSQL database name created for Metabase.
+    db_user:
+      type: string
+      env: POSTGRES_USER
+      value: <- $stack-db-user
+      description: PostgreSQL user created for Metabase.
+    db_pass:
+      type: string
+      env: POSTGRES_PASSWORD
+      value: <- $stack-db-password
+      description: Sensitive generated PostgreSQL password for the standalone stack. Inheriting production templates that need stable credentials should set secret("metabase-db-password").
+
+  containers:
+    postgres:
+      paths:
+        - <- `${monk-volume-path}/metabase-stack-postgres:/var/lib/postgresql/data`
+
+  services:
+    postgres:
+      container: postgres
+      port: 5432
+      protocol: tcp
+      publish: false
+      description: Private PostgreSQL endpoint consumed by the Metabase stack app.
+
+  checks:
+    readiness:
+      code: tcp-check-service("metabase/stack-db", "postgres")
+      period: 10
+      initialDelay: 10
+      attempts: 30
+
+stack-app:
+  defines: runnable
+  inherits: metabase/base
+
+  metadata:
+    name: Metabase Standalone App
+    description: |
+      Production-oriented Metabase application connected to private PostgreSQL.
+      HTTP is intended for authenticated Metabase access through Monk ingress on
+      ingress-capable targets.
+    tags: metabase, analytics, bi, postgres, standalone, production
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    mb-db-host:
+      type: string
+      env: MB_DB_HOST
+      value: <- connection-hostname("db")
+      description: Metabase application database hostname read from the standalone stack `db` Monk connection.
+    mb-db-port:
+      type: int
+      env: MB_DB_PORT
+      value: <- connection-port("db")
+      description: Metabase application database port read from the standalone stack `db` Monk connection.
+    mb-db-dbname:
+      type: string
+      env: MB_DB_DBNAME
+      value: <- $stack-db-name
+      description: Metabase application database name for the standalone stack.
+    mb-db-user:
+      type: string
+      env: MB_DB_USER
+      value: <- $stack-db-user
+      description: Metabase application database user for the standalone stack.
+    mb-db-pass:
+      type: string
+      env: MB_DB_PASS
+      value: <- $stack-db-password
+      description: Sensitive generated Metabase application database password for the standalone stack. Inheriting production templates that need stable credentials should set secret("metabase-db-password").
+    mb-encryption-secret-key:
+      type: string
+      env: MB_ENCRYPTION_SECRET_KEY
+      value: <- $stack-encryption-secret-key
+      description: Sensitive generated Metabase encryption key for the standalone stack. Inheriting production templates that need a stable key should set secret("metabase-encryption-secret-key").
+    mb-site-url:
+      type: string
+      env: MB_SITE_URL
+      value: https://metabase.example.com
+      description: Production public site URL; inheriting templates should set the real ingress hostname.
+
+  services:
+    http:
+      container: metabase
+      port: <- $metabase-port
+      protocol: tcp
+      publish: false
+      ingress-routes:
+        web:
+          path-prefix: /
+      description: Metabase HTTP service exposed through Monk ingress for production use.
+
+  connections:
+    db:
+      runnable: metabase/stack-db
+      service: postgres
+      description: Private PostgreSQL service connected to the Metabase stack app.
+
+  depends:
+    wait-for:
+      runnables:
+        - metabase/stack-db
+      timeout: 180
+
+  checks:
+    readiness:
+      code: http-get-service("metabase/stack-app", "http", "/api/health") get-member("status") 200 eq?
+      period: 15
+      initialDelay: 120
+      attempts: 40
+
+stack:
+  defines: process-group
+
+  metadata:
+    name: Metabase Standalone Stack
+    description: |
+      Secure production-oriented standalone Metabase stack with private
+      PostgreSQL and Metabase exposed only through Monk ingress. No default
+      passwords are used; sensitive values are generated by the stack.
+    tags: metabase, analytics, bi, postgres, standalone, production
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    stack-db-name:
+      type: string
+      value: metabase
+      description: PostgreSQL database name for the standalone stack.
+    stack-db-user:
+      type: string
+      value: metabase
+      description: PostgreSQL database user for the standalone stack.
+    stack-db-password:
+      type: string
+      value: <- random-uuid
+      description: Sensitive generated PostgreSQL password for the standalone stack. Inheriting production templates that need stable credentials should set secret("metabase-db-password").
+    stack-encryption-secret-key:
+      type: string
+      value: <- random-uuid
+      description: Sensitive generated Metabase encryption key for the standalone stack. Inheriting production templates that need a stable key should set secret("metabase-encryption-secret-key").
+
+  runnable-list:
+    - metabase/stack-db
+    - metabase/stack-app
