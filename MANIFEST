@@ -1,0 +1,6 @@
+LOAD metabase.yaml
+LOAD metabase-example.yaml
+LOAD metabase-stack.yaml
+LOAD metabase-stack-local.yaml
+
+ENTRY metabase/stack-local

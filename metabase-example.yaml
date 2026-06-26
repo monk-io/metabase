@@ -1,0 +1,177 @@
+namespace: metabase
+
+example-db:
+  defines: runnable
+  inherits: postgresql/db
+
+  metadata:
+    name: Metabase Example PostgreSQL
+    description: |
+      Private PostgreSQL database for the reusable Metabase component example.
+      It inherits the Monk catalog `postgresql/db` package and is not published
+      to the host or internet.
+    tags: metabase, postgres, database, example
+    website: https://www.postgresql.org/
+    source: https://github.com/postgres/postgres
+    publisher: monk.io
+    icon: https://www.postgresql.org/media/img/about/press/elephant.png
+    private: false
+
+  variables:
+    version:
+      type: string
+      value: "17"
+      description: Public postgres Docker image tag used by the example database.
+    db_name:
+      type: string
+      env: POSTGRES_DB
+      value: <- $example-db-name
+      description: PostgreSQL database name created for the Metabase example.
+    db_user:
+      type: string
+      env: POSTGRES_USER
+      value: <- $example-db-user
+      description: PostgreSQL user created for the Metabase example.
+    db_pass:
+      type: string
+      env: POSTGRES_PASSWORD
+      value: <- $example-db-password
+      description: Sensitive generated PostgreSQL password for the Metabase example.
+
+  containers:
+    postgres:
+      paths:
+        - <- `${monk-volume-path}/metabase-example-postgres:/var/lib/postgresql/data`
+
+  services:
+    postgres:
+      container: postgres
+      port: 5432
+      protocol: tcp
+      publish: false
+      description: Private PostgreSQL endpoint consumed by the Metabase example app.
+
+  checks:
+    readiness:
+      code: tcp-check-service("metabase/example-db", "postgres")
+      period: 10
+      initialDelay: 10
+      attempts: 30
+
+example-app:
+  defines: runnable
+  inherits: metabase/base
+
+  metadata:
+    name: Metabase Component Example
+    description: |
+      Example Metabase component composition wired to catalog PostgreSQL and
+      published on a non-privileged localhost port for local verification.
+    tags: metabase, analytics, bi, postgres, example
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    mb-db-host:
+      type: string
+      env: MB_DB_HOST
+      value: <- connection-hostname("db")
+      description: Metabase application database hostname read from the example `db` Monk connection.
+    mb-db-port:
+      type: int
+      env: MB_DB_PORT
+      value: <- connection-port("db")
+      description: Metabase application database port read from the example `db` Monk connection.
+    mb-db-dbname:
+      type: string
+      env: MB_DB_DBNAME
+      value: <- $example-db-name
+      description: Metabase application database name for the example.
+    mb-db-user:
+      type: string
+      env: MB_DB_USER
+      value: <- $example-db-user
+      description: Metabase application database user for the example.
+    mb-db-pass:
+      type: string
+      env: MB_DB_PASS
+      value: <- $example-db-password
+      description: Sensitive generated Metabase application database password for the example.
+    mb-encryption-secret-key:
+      type: string
+      env: MB_ENCRYPTION_SECRET_KEY
+      value: <- $example-encryption-secret-key
+      description: Sensitive generated Metabase encryption key for the example.
+    mb-site-url:
+      type: string
+      env: MB_SITE_URL
+      value: http://localhost:23000
+      description: Public site URL used by the locally published example.
+
+  services:
+    http:
+      container: metabase
+      port: <- $metabase-port
+      protocol: tcp
+      publish: true
+      host-port: 23000
+      description: Published local Metabase HTTP endpoint for external verification.
+
+  connections:
+    db:
+      runnable: metabase/example-db
+      service: postgres
+      description: Private PostgreSQL service connected to the Metabase example app.
+
+  depends:
+    wait-for:
+      runnables:
+        - metabase/example-db
+      timeout: 180
+
+  checks:
+    readiness:
+      code: http-get-service("metabase/example-app", "http", "/api/health") get-member("status") 200 eq?
+      period: 15
+      initialDelay: 120
+      attempts: 40
+
+example:
+  defines: process-group
+
+  metadata:
+    name: Metabase Component Example
+    description: |
+      Demonstration of the reusable Metabase component composed with a concrete
+      self-hosted PostgreSQL backing service from the Monk catalog.
+    tags: metabase, analytics, bi, postgres, example
+    website: https://www.metabase.com/
+    source: https://github.com/metabase/metabase
+    publisher: monk.io
+    icon: https://www.metabase.com/images/logo.svg
+    private: false
+
+  variables:
+    example-db-name:
+      type: string
+      value: metabase_example
+      description: PostgreSQL database name for the component example.
+    example-db-user:
+      type: string
+      value: metabase_example
+      description: PostgreSQL database user for the component example.
+    example-db-password:
+      type: string
+      value: <- random-uuid
+      description: Sensitive generated PostgreSQL password for the component example.
+    example-encryption-secret-key:
+      type: string
+      value: <- random-uuid
+      description: Sensitive generated Metabase encryption key for the component example.
+
+  runnable-list:
+    - metabase/example-db
+    - metabase/example-app
