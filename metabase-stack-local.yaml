@@ -40,8 +40,13 @@ stack-local-db:
 
   containers:
     postgres:
-      paths:
-        - <- `${monk-volume-path}/metabase-stack-local-postgres:/var/lib/postgresql/data`
+      mounted-volumes:
+        postgres-data:
+          path: /var/lib/postgresql/data
+
+  volumes:
+    postgres-data:
+      kind: local
 
   services:
     postgres:
