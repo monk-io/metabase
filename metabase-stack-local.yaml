@@ -2,7 +2,7 @@ namespace: metabase
 
 stack-local-db:
   defines: runnable
-  inherits: postgresql/db
+  inherits: postgresql/db-v17
 
   metadata:
     name: Metabase Local Stack PostgreSQL
@@ -37,16 +37,6 @@ stack-local-db:
       env: POSTGRES_PASSWORD
       value: <- $stack-local-db-password
       description: Sensitive generated PostgreSQL password for local Metabase verification.
-
-  containers:
-    postgres:
-      mounted-volumes:
-        postgres-data:
-          path: /var/lib/postgresql/data
-
-  volumes:
-    postgres-data:
-      kind: local
 
   services:
     postgres:

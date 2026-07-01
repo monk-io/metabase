@@ -2,7 +2,7 @@ namespace: metabase
 
 example-db:
   defines: runnable
-  inherits: postgresql/db
+  inherits: postgresql/db-v17
 
   metadata:
     name: Metabase Example PostgreSQL
@@ -37,16 +37,6 @@ example-db:
       env: POSTGRES_PASSWORD
       value: <- $example-db-password
       description: Sensitive generated PostgreSQL password for the Metabase example.
-
-  containers:
-    postgres:
-      mounted-volumes:
-        postgres-data:
-          path: /var/lib/postgresql/data
-
-  volumes:
-    postgres-data:
-      kind: local
 
   services:
     postgres:
