@@ -112,6 +112,7 @@ stack-local-app:
       container: metabase
       port: <- $metabase-port
       protocol: tcp
+      publish: true
       host-port: 23001
       description: Published local Metabase HTTP endpoint for external verification.
 

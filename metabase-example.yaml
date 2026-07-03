@@ -111,6 +111,7 @@ example-app:
       container: metabase
       port: <- $metabase-port
       protocol: tcp
+      publish: true
       host-port: 23000
       description: Published local Metabase HTTP endpoint for external verification.
 
