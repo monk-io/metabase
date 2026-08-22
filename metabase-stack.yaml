@@ -2,7 +2,7 @@ namespace: metabase
 
 stack-db:
   defines: runnable
-  inherits: postgresql/db
+  inherits: postgresql/db-v17
 
   metadata:
     name: Metabase Stack PostgreSQL
@@ -37,11 +37,6 @@ stack-db:
       env: POSTGRES_PASSWORD
       value: <- $stack-db-password
       description: Sensitive generated PostgreSQL password for the standalone stack. Inheriting production templates that need stable credentials should set secret("metabase-db-password").
-
-  containers:
-    postgres:
-      paths:
-        - <- `${monk-volume-path}/metabase-stack-postgres:/var/lib/postgresql/data`
 
   services:
     postgres:
